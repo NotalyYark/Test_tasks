@@ -1,0 +1,49 @@
+from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql.functions import lit
+from pyspark.sql.types import StringType
+
+
+def products_with_categories(products: DataFrame,
+                             categories: DataFrame,
+                             product_category_conect: DataFrame) -> DataFrame:
+
+    product_category_pairs = (
+        product_category_conect
+        .join(products, "продукт", "inner")
+        .join(categories, "категория", "inner")
+        .select("продукт", "категория")
+    )
+
+    products_without_categories = (
+        products
+        .join(product_category_conect, "продукт", "left_anti")
+        .select("продукт", lit(None).cast(StringType()).alias("категория"))
+    )
+
+    result = product_category_pairs.union(products_without_categories)
+
+    return result
+
+
+def test_test():
+    spark = SparkSession.builder.appName("QuickTest").master("local[1]").getOrCreate()
+
+    products = spark.createDataFrame(
+        [("Бумажная книга",), ("Электронная книга",), ("Газета",), ("Журнал",)], ["продукт"])
+
+    categories = spark.createDataFrame(
+        [("1",), ("2",), ("3",)], ["категория"])
+
+    links = spark.createDataFrame(
+        [("Бумажная книга", "1"), ("Электронная книга", "1"), ("Бумажная книга", "2")],
+        ["продукт", "категория"])
+    
+    result = products_with_categories(products, categories, links)
+    print("Результат:")
+    result.show()
+
+    spark.stop()
+
+
+if __name__ == "__main__":
+    test_test()
